@@ -1,7 +1,7 @@
-import { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 
-export const AuthContext = createContext(null);
+export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -9,51 +9,48 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    const initializeAuth = () => {
-      try {
-        const token = localStorage.getItem('token');
-        const savedUser = localStorage.getItem('user');
-
-        if (token && savedUser) {
-          setUser(JSON.parse(savedUser));
-          setIsAuthenticated(true);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    initializeAuth();
+    const token = localStorage.getItem('token');
+    const savedUser = localStorage.getItem('user');
+    
+    if (token && savedUser) {
+      setUser(JSON.parse(savedUser));
+      setIsAuthenticated(true);
+    }
+    setLoading(false);
   }, []);
 
   const login = async (email, password) => {
-    const response = await authService.login({ email, password });
-    const { token } = response.data.data;
+  const response = await authService.login({ email, password });
 
-    localStorage.setItem('token', token);
+  // Backend returns ApiResponse with data = { token: "...", tokenType: "Bearer" }
+  // In your AuthController.login you returned new ApiResponse(true, "Login successful", loginResponse)
+  const tokenObj = response.data.data; // LoginResponse
+  const token = tokenObj.token;
 
-    const userResponse = await authService.getCurrentUser();
-    localStorage.setItem('user', JSON.stringify(userResponse.data));
+  localStorage.setItem('token', token);
 
-    setUser(userResponse.data);
-    setIsAuthenticated(true);
-  };
+  // fetch current user
+  const userResponse = await authService.getCurrentUser();
+  const userData = userResponse.data; // UserDto directly
+  localStorage.setItem('user', JSON.stringify(userData));
+
+  setUser(userData);
+  setIsAuthenticated(true);
+  return userData;
+};
 
   const register = async (userData) => {
     await authService.register(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    authService.logout();
     setUser(null);
     setIsAuthenticated(false);
   };
 
   return (
-    <AuthContext.Provider
-      value={{ user, loading, isAuthenticated, login, register, logout }}
-    >
+    <AuthContext.Provider value={{ user, loading, isAuthenticated, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

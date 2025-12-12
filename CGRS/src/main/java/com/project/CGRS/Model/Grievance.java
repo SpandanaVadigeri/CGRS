@@ -26,7 +26,7 @@ public class Grievance {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "citizen_id", nullable = false)
-    private User citizen; // or Citizen (better design)
+    private Citizen citizen; // or Citizen (better design)
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)

@@ -1,23 +1,39 @@
-import { useEffect, useState } from 'react';
-import { adminService } from '../services/adminService';
+import api from './api';
 
-export default function AdminDashboard() {
-  const [data, setData] = useState(null);
+export const adminService = {
 
-  useEffect(() => {
-    adminService.analytics().then(res => setData(res.data));
-  }, []);
+    // Categories
+    getCategories: () =>
+        api.get('/admin/categories'),
 
-  if (!data) return null;
+    addCategory: (payload) =>
+        api.post('/admin/categories', payload),
 
-  return (
-    <div className="p-6 grid grid-cols-4 gap-4">
-      {Object.entries(data).map(([k,v]) =>
-        <div key={k} className="bg-white p-4 shadow rounded">
-          <h3>{k}</h3>
-          <p className="text-2xl">{v}</p>
-        </div>
-      )}
-    </div>
-  );
-}
+    updateCategory: (id, payload) =>
+        api.put(`/admin/categories/${id}`, payload),
+
+    deleteCategory: (id) =>
+        api.delete(`/admin/categories/${id}`),
+
+    // Authorities
+    getAuthorities: (userId, department, designation) =>
+        api.get(
+            `/admin/authorities?userId=${userId}&department=${encodeURIComponent(department)}&designation=${encodeURIComponent(designation)}`
+        ),
+
+    updateAuthority: (id, department, designation) =>
+        api.put(
+            `/admin/authorities/${id}?department=${encodeURIComponent(department)}&designation=${encodeURIComponent(designation)}`
+        ),
+
+    deleteAuthority: (id) =>
+        api.delete(`/admin/authorities/${id}`),
+
+    // Grievances
+    getGrievances: () =>
+        api.get('/admin/grievances'),
+
+    // Analytics
+    getAnalytics: () =>
+        api.get('/admin/analytics')
+};

@@ -20,43 +20,36 @@ public class JwtTokenProvider {
     @Value("${jwt.expiration}")
     private long jwtExpiration;
 
-    // ✅ REQUIRED in 0.12.x
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
-    // ✅ Generate JWT
     public String generateToken(String email) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + jwtExpiration);
         return Jwts.builder()
-                .subject(email)                // ✅ 0.12.x style
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
+                .setSubject(email)
+                .setIssuedAt(now)
+                .setExpiration(expiry)
                 .signWith(getSigningKey())
                 .compact();
     }
 
-    // ✅ Validate JWT
     public boolean validateToken(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())   // ✅ 0.12.x style
-                    .build()
-                    .parseSignedClaims(token);
-
+            Jwts.parserBuilder().setSigningKey(getSigningKey()).build().parseClaimsJws(token);
             return true;
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }
     }
 
-    // ✅ Extract email from JWT
     public String getEmailFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
                 .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
+                .parseClaimsJws(token)
+                .getBody();
         return claims.getSubject();
     }
 }

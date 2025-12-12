@@ -1,6 +1,18 @@
-import api from '../api/api';
+import api from './api';
 
 export const grievanceService = {
-  submit: (data) => api.post('/grievances/submit', data),
-  track: (trackingId) => api.get(`/grievances/tracking/${trackingId}`),
+  submitGrievance: (grievanceData) => 
+    api.post('/grievances/submit', grievanceData),
+  
+  getGrievanceByTrackingId: (trackingId) => 
+    api.get(`/grievances/tracking/${trackingId}`),
+  
+  getGrievancesByStatus: (status) => 
+    api.get(`/grievances/status/${status}`),
+  
+  updateGrievanceStatus: (grievanceId, statusData) => 
+    api.put(`/grievances/${grievanceId}/status`, statusData),
+  
+  getAnalytics: () => 
+    api.get('/admin/analytics'),
 };

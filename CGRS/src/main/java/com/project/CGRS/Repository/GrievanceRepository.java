@@ -19,7 +19,10 @@ public interface GrievanceRepository extends JpaRepository<Grievance, Long> {
     List<Grievance> findByStatus(GrievanceStatus status);
 
     List<Grievance> findByCategory(Category category);
+    // List<Grievance> findByAssignedTo(Authority authority);
 
+    long countByAssignedTo(Authority authority);
+    //long countByAssignedToAndStatus(Authority authority, GrievanceStatus status);
     long countByStatus(GrievanceStatus status);
 
     long countByAssignedToAndStatus(Authority authority, GrievanceStatus status);

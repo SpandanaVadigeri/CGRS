@@ -38,6 +38,8 @@ public class UserService {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    // inside UserService class (replace register, login, mapToUserDto, etc.)
+
     public String register(RegisterRequest request){
         if(userRepository.findByEmail(request.getEmail()).isPresent()){
             throw new RuntimeException("Email already registered");
@@ -47,9 +49,10 @@ public class UserService {
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
-        user.setFullname(request.getFullName());
+        user.setFullName(request.getFullName()); // corrected method name
         user.setRole(UserRole.valueOf(request.getRole()));
         user.setEmailVerified(false);
+        user.setActive(true);
 
         User savedUser = userRepository.save(user);
 
@@ -57,7 +60,7 @@ public class UserService {
             Citizen citizen = new Citizen();
             citizen.setUser(savedUser);
             citizenRepository.save(citizen);
-        }else if("AUTHORITY".equals(request.getRole())){
+        } else if("AUTHORITY".equals(request.getRole())){
             Authority authority = new Authority();
             authority.setUser(savedUser);
             authority.setDepartment(request.getDepartment());
@@ -72,8 +75,8 @@ public class UserService {
             throw new RuntimeException("Invalid email or password");
         }
 
-        if(!passwordEncoder.matches(request.getPassword(),user.get().getPassword())){
-            throw new RuntimeException(("Inavalid email or password"));
+        if(!passwordEncoder.matches(request.getPassword(), user.get().getPassword())){
+            throw new RuntimeException("Invalid email or password");
         }
 
         return jwtTokenProvider.generateToken(request.getEmail());
@@ -82,22 +85,20 @@ public class UserService {
     public UserDto getUserByEmail(String email){
         Optional<User> user = userRepository.findByEmail(email);
         if(!user.isPresent()){
-            throw new RuntimeException(("user not found"));
+            throw new RuntimeException("user not found");
         }
         return mapToUserDto(user.get());
     }
-
 
     private UserDto mapToUserDto(User user){
         return new UserDto(
                 user.getUserId(),
                 user.getEmail(),
                 user.getPhone(),
-                user.getFullname(),
+                user.getFullName(),         // corrected getter
                 user.getRole().toString(),
-                user.getEmailVerified(),
+                user.isEmailVerified(),
                 user.getCreatedAt()
         );
     }
-
 }

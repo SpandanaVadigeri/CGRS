@@ -26,12 +26,24 @@ public class RegisterRequest {
     private String fullName;
 
     @NotBlank(message = "Role is required")
-    @Pattern(
-            regexp = "ADMIN|CITIZEN|AUTHORITY",
-            message = "Role must be ADMIN, CITIZEN, or AUTHORITY"
-    )
+    @Pattern(regexp = "ADMIN|CITIZEN|AUTHORITY",
+            message = "Role must be ADMIN, CITIZEN, or AUTHORITY")
     private String role;
 
-    // ✅ Required only if role = AUTHORITY (validated in service layer)
+    // Required only for authorities
     private String department;
+
+    // Required only for CITIZEN
+    @NotBlank(message = "Address is required")
+    private String address;
+
+    @NotBlank(message = "City is required")
+    private String city;
+
+    @NotBlank(message = "State is required")
+    private String state;
+
+    @NotBlank(message = "Pincode is required")
+    @Pattern(regexp = "^[0-9]{6}$", message = "Invalid pincode")
+    private String pincode;
 }

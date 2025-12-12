@@ -1,8 +1,11 @@
-import api from '../api/api';
+import api from './api';
 
 export const authService = {
-  register: (data) => api.post('/auth/regsiter', data), // backend typo kept
-  login: (data) => api.post('/auth/login', data),
-  getCurrentUser: () => api.get('/auth/user'),
-  logout: () => localStorage.clear(),
+  register: (userData) => api.post('/auth/register', userData),
+  login: (credentials) => api.post('/auth/login', credentials),
+  getCurrentUser: () => api.get('/auth/me'),
+  logout: () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  },
 };
