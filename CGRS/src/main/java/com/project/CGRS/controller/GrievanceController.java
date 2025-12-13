@@ -8,9 +8,11 @@ import com.project.CGRS.dto.UpdateGrievanceRequest;
 import com.project.CGRS.service.GrievanceService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -82,6 +84,29 @@ public class GrievanceController {
                 grievanceService.getGrievancesByStatus(grievanceStatus);
 
         return ResponseEntity.ok(grievances);
+
+    }
+
+    @PostMapping(
+            value = "/submit",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<ApiResponse> submitGrievance(
+            @RequestPart("data") SubmitGrievanceRequest request,
+            @RequestPart(value = "files", required = false) MultipartFile[] files
+    ) {
+
+        String citizenEmail = (String) SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        GrievanceDto grievance =
+                grievanceService.submitGrievance(request, files, citizenEmail);
+
+        return ResponseEntity.ok(
+                new ApiResponse(true, "Grievance submitted successfully", grievance)
+        );
     }
 }
 

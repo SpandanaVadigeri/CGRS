@@ -8,10 +8,15 @@ import com.project.CGRS.dto.UpdateGrievanceRequest;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -44,21 +49,18 @@ public class GrievanceService {
     // ------------------------------------------------------
     //  SUBMIT GRIEVANCE (FIXED WITH CITIZEN MAPPING)
     // ------------------------------------------------------
-    public GrievanceDto submitGrievance(SubmitGrievanceRequest request, String citizenEmail) {
+    public GrievanceDto submitGrievance(
+            SubmitGrievanceRequest request,
+            MultipartFile[] files,
+            String citizenEmail
+    ) {
 
-        // 1. Fetch User
-        User user = userRepository.findByEmail(citizenEmail)
+        User citizen = userRepository.findByEmail(citizenEmail)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // 2. Fetch Citizen entity
-        Citizen citizen = citizenRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Citizen profile not found"));
-
-        // 3. Find Category
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new RuntimeException("Category not found"));
 
-        // 4. Create grievance
         Grievance grievance = new Grievance();
         grievance.setTrackingId(generateTrackingId());
         grievance.setCitizen(citizen);
@@ -68,13 +70,17 @@ public class GrievanceService {
         grievance.setLongitude(request.getLongitude());
         grievance.setStatus(GrievanceStatus.OPEN);
         grievance.setPriority(GrievancePriority.valueOf(request.getPriority()));
-        grievance.setCreatedAt(LocalDateTime.now());
 
         Grievance saved = grievanceRepository.save(grievance);
 
-        // 5. Auto-assign to appropriate authority
-        autoAssignGrievance(saved);
+        // Save attachments
+        if (files != null && files.length > 0) {
+            for (MultipartFile file : files) {
+                saveAttachment(file, saved);
+            }
+        }
 
+        autoAssignGrievance(saved);
         return mapToGrievanceDto(saved);
     }
 
@@ -202,4 +208,28 @@ public class GrievanceService {
                 grievance.getResolvedAt()
         );
     }
+    private void saveAttachment(MultipartFile file, Grievance grievance) {
+
+        try {
+            String uploadDir = "uploads/grievances/" + grievance.getTrackingId();
+            Files.createDirectories(Paths.get(uploadDir));
+
+            String filePath = uploadDir + "/" + UUID.randomUUID() + "_" + file.getOriginalFilename();
+            Files.copy(file.getInputStream(), Paths.get(filePath));
+
+            Attachment attachment = new Attachment();
+            attachment.setGrievance(grievance);
+            attachment.setFilePath(filePath);
+            attachment.setFileName(file.getOriginalFilename());
+            attachment.setFileType(file.getContentType());
+            attachment.setFileSize(file.getSize());
+
+            attachmentRepository.save(attachment);
+
+        } catch (IOException e) {
+            throw new RuntimeException("File upload failed", e);
+        }
+    }
+
+
 }

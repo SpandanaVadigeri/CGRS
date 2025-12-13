@@ -1,18 +1,23 @@
 import api from './api';
 
 export const grievanceService = {
-  submitGrievance: (grievanceData) => 
-    api.post('/grievances/submit', grievanceData),
-  
-  getGrievanceByTrackingId: (trackingId) => 
+  // Submit grievance with text + files (images / video / audio)
+  submitGrievance: (formData) =>
+    api.post('/grievances/submit', formData),
+
+  // Track grievance by tracking ID
+  getGrievanceByTrackingId: (trackingId) =>
     api.get(`/grievances/tracking/${trackingId}`),
-  
-  getGrievancesByStatus: (status) => 
+
+  // Get grievances by status
+  getGrievancesByStatus: (status) =>
     api.get(`/grievances/status/${status}`),
-  
-  updateGrievanceStatus: (grievanceId, statusData) => 
+
+  // Update grievance status (Authority / Admin)
+  updateGrievanceStatus: (grievanceId, statusData) =>
     api.put(`/grievances/${grievanceId}/status`, statusData),
-  
-  getAnalytics: () => 
+
+  // Admin analytics
+  getAnalytics: () =>
     api.get('/admin/analytics'),
 };
