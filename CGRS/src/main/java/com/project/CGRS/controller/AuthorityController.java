@@ -12,7 +12,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/authority")
-@CrossOrigin(origins = "http://localhost:3000")
 public class AuthorityController {
 
     @Autowired

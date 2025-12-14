@@ -49,13 +49,6 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    @OneToMany(
-            mappedBy = "citizen",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true,
-            fetch = FetchType.LAZY
-    )
-    private Set<Grievance> grievances;
 
     @PrePersist
     public void onCreate() {

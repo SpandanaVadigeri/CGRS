@@ -12,7 +12,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
-@CrossOrigin(origins = "http://localhost:3000")
+
 public class AdminController {
 
     @Autowired
@@ -47,10 +47,8 @@ public class AdminController {
     }
 
     @PostMapping("/authorities")
-    public ResponseEntity<AuthorityDto> createAuthority(@RequestParam Long userId,
-                                                        @RequestParam String department,
-                                                        @RequestParam String designation) {
-        return ResponseEntity.ok(adminService.createAuthority(userId, department, designation));
+    public ResponseEntity<AuthorityDto> createAuthority(@RequestBody AuthorityDto dto) {
+        return ResponseEntity.ok(adminService.createAuthority(dto));
     }
 
     @PutMapping("/authorities/{id}")

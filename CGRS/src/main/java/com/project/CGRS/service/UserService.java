@@ -38,64 +38,89 @@ public class UserService {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
-    // inside UserService class (replace register, login, mapToUserDto, etc.)
+    // =====================================================
+    // REGISTER USER (ADMIN / CITIZEN / AUTHORITY)
+    // =====================================================
+    public String register(RegisterRequest request) {
 
-    public String register(RegisterRequest request){
-        if(userRepository.findByEmail(request.getEmail()).isPresent()){
+        // 1️⃣ Check duplicate email
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new RuntimeException("Email already registered");
         }
 
+        if (userRepository.findByPhone(request.getPhone()).isPresent()) {
+            throw new RuntimeException("Phone number already registered");
+        }
+
+        // 2️⃣ Role-based validation
+        // ONLY Allow CITIZEN to self-register
+        if (!UserRole.CITIZEN.name().equals(request.getRole())) {
+             throw new RuntimeException("Only Citizens can register publicly. Authorities must be added by Admin.");
+        }
+
+        if (request.getAddress() == null || request.getCity() == null ||
+            request.getState() == null || request.getPincode() == null) {
+                throw new RuntimeException("Citizen address details required");
+        }
+
+        // 3️⃣ Create User
         User user = new User();
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
-        user.setFullName(request.getFullName()); // corrected method name
+        user.setFullName(request.getFullName());
         user.setRole(UserRole.valueOf(request.getRole()));
         user.setEmailVerified(false);
         user.setActive(true);
 
         User savedUser = userRepository.save(user);
 
-        if("CITIZEN".equals(request.getRole())){
-            Citizen citizen = new Citizen();
-            citizen.setUser(savedUser);
-            citizenRepository.save(citizen);
-        } else if("AUTHORITY".equals(request.getRole())){
-            Authority authority = new Authority();
-            authority.setUser(savedUser);
-            authority.setDepartment(request.getDepartment());
-            authorityRepository.save(authority);
-        }
+        // 4️⃣ Create Citizen profile
+        Citizen citizen = new Citizen();
+        citizen.setUser(savedUser);
+        citizen.setAddress(request.getAddress());
+        citizen.setCity(request.getCity());
+        citizen.setState(request.getState());
+        citizen.setPincode(request.getPincode());
+
+        citizenRepository.save(citizen);
+
+        // 6️⃣ ADMIN → only User table entry (no extra profile)
         return "User registered successfully";
     }
 
-    public String login(LoginRequest request){
-        Optional<User> user = userRepository.findByEmail(request.getEmail());
-        if(!user.isPresent()){
-            throw new RuntimeException("Invalid email or password");
-        }
+    // =====================================================
+    // LOGIN
+    // =====================================================
+    public String login(LoginRequest request) {
 
-        if(!passwordEncoder.matches(request.getPassword(), user.get().getPassword())){
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new RuntimeException("Invalid email or password");
         }
 
         return jwtTokenProvider.generateToken(request.getEmail());
     }
 
-    public UserDto getUserByEmail(String email){
-        Optional<User> user = userRepository.findByEmail(email);
-        if(!user.isPresent()){
-            throw new RuntimeException("user not found");
-        }
-        return mapToUserDto(user.get());
+    // =====================================================
+    // GET CURRENT USER
+    // =====================================================
+    public UserDto getUserByEmail(String email) {
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        return mapToUserDto(user);
     }
 
-    private UserDto mapToUserDto(User user){
+    private UserDto mapToUserDto(User user) {
         return new UserDto(
                 user.getUserId(),
                 user.getEmail(),
                 user.getPhone(),
-                user.getFullName(),         // corrected getter
+                user.getFullName(),
                 user.getRole().toString(),
                 user.isEmailVerified(),
                 user.getCreatedAt()

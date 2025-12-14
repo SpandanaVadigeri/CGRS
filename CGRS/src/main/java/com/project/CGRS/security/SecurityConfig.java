@@ -36,9 +36,24 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/").permitAll()
-                        .requestMatchers("/v3/api-docs/", "/swagger-ui/").permitAll()
-                        .requestMatchers("/api/admin/").hasAuthority("ADMIN")   // << admin only
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/api/auth/register/**", "/api/auth/login/**").permitAll()
+                        .requestMatchers("/api/auth/me").authenticated()
+                        
+                        // ✅ Public Access
+                        .requestMatchers("/api/grievances/tracking/**").permitAll()
+                        .requestMatchers("/uploads/**").permitAll() // Allow access to uploaded files
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**").permitAll()
+
+                        // ✅ Role Specific
+                        .requestMatchers("/api/grievances/submit").hasAuthority("CITIZEN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/admin/categories").authenticated() // Allow all logged in users to see categories
+                        .requestMatchers("/api/admin/**").hasAuthority("ADMIN")
+                        .requestMatchers("/api/authority/**").hasAuthority("AUTHORITY")
+                        
+                        // ✅ Allow Error Page (for validation errors)
+                        .requestMatchers("/error").permitAll()
+
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
@@ -47,17 +62,18 @@ public class SecurityConfig {
         return http.build();
     }
 
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        // Allow your React dev origin
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // Allow anything for dev purpose including localhost, 127.0.0.1, and network IPs
+        config.setAllowedOriginPatterns(List.of("*"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/", config);
+        source.registerCorsConfiguration("/**", config); // Use "/**" instead of "/" to cover all paths
         return source;
     }
 

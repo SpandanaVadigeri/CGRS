@@ -15,7 +15,8 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Password must be at least 6 characters")
+    @Pattern(regexp = "^(?=.*[A-Z])(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/?]).{8,}$", 
+             message = "Password must be at least 8 characters long, contain at least 1 uppercase letter and 1 special character")
     private String password;
 
     @NotBlank(message = "Phone number is required")
@@ -32,18 +33,11 @@ public class RegisterRequest {
 
     // Required only for authorities
     private String department;
+    private String designation;
 
-    // Required only for CITIZEN
-    @NotBlank(message = "Address is required")
+    // Only mandatory for CITIZEN
     private String address;
-
-    @NotBlank(message = "City is required")
     private String city;
-
-    @NotBlank(message = "State is required")
     private String state;
-
-    @NotBlank(message = "Pincode is required")
-    @Pattern(regexp = "^[0-9]{6}$", message = "Invalid pincode")
     private String pincode;
 }

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "http://localhost:3000")
+
 public class AuthController {
 
     @Autowired
@@ -45,10 +45,7 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<UserDto> getCurrentUser() {
 
-        String email = (String) SecurityContextHolder
-                .getContext()
-                .getAuthentication()
-                .getPrincipal();
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
 
         UserDto user = userService.getUserByEmail(email);
         return ResponseEntity.ok(user);

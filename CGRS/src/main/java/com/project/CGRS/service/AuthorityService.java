@@ -52,7 +52,12 @@ public class AuthorityService {
                         g.getCitizen() != null ? g.getCitizen().getUser().getFullName() : null,
                         authority.getUser().getFullName(),
                         g.getCreatedAt(),
-                        g.getResolvedAt()
+                        g.getResolvedAt(),
+                        g.getAttachments() != null
+                                ? g.getAttachments().stream()
+                                .map(a -> "/" + a.getFilePath())
+                                .collect(Collectors.toList())
+                                : List.of()
                 )).collect(Collectors.toList());
     }
 
@@ -92,7 +97,12 @@ public class AuthorityService {
                 grievance.getCitizen() != null ? grievance.getCitizen().getUser().getFullName() : null,
                 grievance.getAssignedTo() != null ? grievance.getAssignedTo().getUser().getFullName() : null,
                 grievance.getCreatedAt(),
-                grievance.getResolvedAt()
+                grievance.getResolvedAt(),
+                grievance.getAttachments() != null
+                        ? grievance.getAttachments().stream()
+                        .map(a -> "/" + a.getFilePath())
+                        .collect(Collectors.toList())
+                        : List.of()
         );
     }
 

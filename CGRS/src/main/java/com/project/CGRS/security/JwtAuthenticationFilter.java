@@ -1,5 +1,7 @@
 package com.project.CGRS.security;
 
+import com.project.CGRS.Model.User;
+import com.project.CGRS.Repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,33 +16,66 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 
 @Component
+
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private JwtTokenProvider tokenProvider;
 
+    @Autowired
+    private CustomUserDetailsService customUserDetailsService;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
+        // Skip filter for auth endpoints (login/register) but NOT for /me which requires token
+        return path.startsWith("/api/auth/") && !path.equals("/api/auth/me");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+                                    FilterChain filterChain)
+            throws ServletException, IOException {
 
         try {
             String jwt = getJwtFromRequest(request);
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)
-                    && SecurityContextHolder.getContext().getAuthentication() == null) {
+            System.out.println("Processing Request: " + request.getRequestURI());
+            System.out.println("JWT Token Found: " + (jwt != null));
 
-                String email = tokenProvider.getEmailFromToken(jwt);
+            if (StringUtils.hasText(jwt)) {
+                boolean isValid = tokenProvider.validateToken(jwt);
+                System.out.println("JWT Token Valid: " + isValid);
+                
+                if (isValid && SecurityContextHolder.getContext().getAuthentication() == null) {
+                    String email = tokenProvider.getEmailFromToken(jwt);
+                    System.out.println("Loading User: " + email);
+                    
+                    org.springframework.security.core.userdetails.UserDetails userDetails = customUserDetailsService.loadUserByUsername(email);
 
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(email, null, Collections.emptyList());
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities()
+                            );
 
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    authentication.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request)
+                    );
+
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    System.out.println("Authentication Set in Context for: " + email);
+                }
+            } else {
+                System.out.println("No JWT Token in header for this request.");
             }
         } catch (Exception ex) {
-            logger.error("Could not set user authentication in security context", ex);
+            System.err.println("Could not set user authentication in security context: " + ex.getMessage());
+            ex.printStackTrace(); // Print full stack to see if DB failed
         }
 
         filterChain.doFilter(request, response);
@@ -54,3 +89,4 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return null;
     }
 }
+

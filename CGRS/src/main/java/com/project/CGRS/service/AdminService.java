@@ -29,6 +29,9 @@ public class AdminService {
     @Autowired
     private GrievanceRepository grievanceRepository;
 
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
     // Categories
     public List<CategoryDto> listCategories() {
         return categoryRepository.findAll().stream()
@@ -69,20 +72,51 @@ public class AdminService {
                             u != null ? u.getUserId() : null,
                             u != null ? u.getFullName() : null,
                             u != null ? u.getEmail() : null,
+                            null, // Password (don't return password)
+                            u != null ? u.getPhone() : null,
                             a.getDepartment(),
                             a.getDesignation()
                     );
                 }).collect(Collectors.toList());
     }
 
-    public AuthorityDto createAuthority(Long userId, String department, String designation) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
+    public AuthorityDto createAuthority(AuthorityDto dto) {
+        // 1. Check if email exists
+        if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
+            throw new RuntimeException("Email already exists");
+        }
+
+        // 2. Create User
+        User user = new User();
+        user.setEmail(dto.getEmail());
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        user.setFullName(dto.getFullName());
+        user.setPhone(dto.getPhone());
+        // Force role to AUTHORITY
+        user.setRole(UserRole.AUTHORITY);
+        user.setActive(true);
+        user.setEmailVerified(true); // Trust Admin created users
+
+        User savedUser = userRepository.save(user);
+
+        // 3. Create Authority Profile
         Authority authority = new Authority();
-        authority.setUser(user);
-        authority.setDepartment(department);
-        authority.setDesignation(designation);
-        Authority saved = authorityRepository.save(authority);
-        return new AuthorityDto(saved.getAuthorityId(), user.getUserId(), user.getFullName(), user.getEmail(), saved.getDepartment(), saved.getDesignation());
+        authority.setUser(savedUser);
+        authority.setDepartment(dto.getDepartment());
+        authority.setDesignation(dto.getDesignation());
+        
+        Authority savedAuth = authorityRepository.save(authority);
+
+        return new AuthorityDto(
+            savedAuth.getAuthorityId(),
+            savedUser.getUserId(),
+            savedUser.getFullName(),
+            savedUser.getEmail(),
+            null, // Don't return password
+            savedUser.getPhone(),
+            savedAuth.getDepartment(),
+            savedAuth.getDesignation()
+        );
     }
 
     public AuthorityDto updateAuthority(Long authorityId, String department, String designation) {
@@ -91,7 +125,16 @@ public class AdminService {
         auth.setDesignation(designation);
         Authority saved = authorityRepository.save(auth);
         User u = saved.getUser();
-        return new AuthorityDto(saved.getAuthorityId(), u != null ? u.getUserId() : null, u != null ? u.getFullName() : null, u != null ? u.getEmail() : null, saved.getDepartment(), saved.getDesignation());
+        return new AuthorityDto(
+            saved.getAuthorityId(),
+            u != null ? u.getUserId() : null,
+            u != null ? u.getFullName() : null,
+            u != null ? u.getEmail() : null,
+            null,
+            u != null ? u.getPhone() : null,
+            saved.getDepartment(),
+            saved.getDesignation()
+        );
     }
 
     public void deleteAuthority(Long id) {
@@ -116,7 +159,12 @@ public class AdminService {
                             g.getCitizen()!=null && g.getCitizen().getUser()!=null?g.getCitizen().getUser().getFullName():null,
                             g.getAssignedTo()!=null && g.getAssignedTo().getUser()!=null?g.getAssignedTo().getUser().getFullName():"Unassigned",
                             g.getCreatedAt(),
-                            g.getResolvedAt()
+                            g.getResolvedAt(),
+                            g.getAttachments() != null
+                                    ? g.getAttachments().stream()
+                                    .map(a -> "/" + a.getFilePath())
+                                    .collect(Collectors.toList())
+                                    : List.of()
                     );
                 }).collect(Collectors.toList());
     }

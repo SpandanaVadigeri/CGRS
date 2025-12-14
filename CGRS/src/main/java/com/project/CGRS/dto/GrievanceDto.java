@@ -30,4 +30,6 @@ public class GrievanceDto {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime resolvedAt;
+
+    private java.util.List<String> imageUrls;
 }

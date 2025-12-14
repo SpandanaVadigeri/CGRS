@@ -1,10 +1,9 @@
 package com.project.CGRS.Model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+
+import java.util.Set;
 
 @Entity
 @Table(name = "citizens")
@@ -36,4 +35,12 @@ public class Citizen {
 
     private Double latitude;
     private Double longitude;
+
+    @OneToMany(
+            mappedBy = "citizen",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private Set<Grievance> grievances;
 }

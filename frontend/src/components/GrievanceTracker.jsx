@@ -52,6 +52,27 @@ export default function GrievanceTracker({ grievance }) {
         <div className="col-span-2">
           <h3 className="text-sm font-medium text-gray-500 uppercase mb-2">Description</h3>
           <p className="text-gray-700">{grievance.description}</p>
+
+          {grievance.imageUrls && grievance.imageUrls.length > 0 && (
+            <div className="mt-4">
+              <h4 className="text-sm font-medium text-gray-500 uppercase mb-2">Attachments</h4>
+              <div className="flex gap-2 flex-wrap">
+                {grievance.imageUrls.map((url, idx) => (
+                  <a key={idx} href={`http://localhost:8080${url}`} target="_blank" rel="noreferrer">
+                    <img
+                      src={`http://localhost:8080${url}`}
+                      alt={`Attachment ${idx + 1}`}
+                      className="w-24 h-24 object-cover rounded border transition hover:scale-105"
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = 'https://via.placeholder.com/150?text=Image+Not+Found';
+                      }}
+                    />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div>

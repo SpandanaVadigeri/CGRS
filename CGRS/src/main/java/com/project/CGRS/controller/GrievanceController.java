@@ -18,40 +18,47 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/grievances")
-@CrossOrigin(origins = "http://localhost:3000")
+
 public class GrievanceController {
 
     @Autowired
     private GrievanceService grievanceService;
 
-    // ✅ SUBMIT GRIEVANCE (Citizen)
-    @PostMapping("/submit")
+    // ✅ SUBMIT GRIEVANCE (Citizen) — MULTIPART (TEXT + FILES)
+    @PostMapping(
+            value = "/submit",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
     public ResponseEntity<ApiResponse> submitGrievance(
-            @Valid @RequestBody SubmitGrievanceRequest request) {
+            @Valid @RequestPart("data") SubmitGrievanceRequest request,
+            @RequestPart(value = "files", required = false) MultipartFile[] files
+    ) {
 
-        String citizenEmail = (String) SecurityContextHolder
-                .getContext()
-                .getAuthentication()
-                .getPrincipal();
+        String citizenEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
         GrievanceDto grievance =
-                grievanceService.submitGrievance(request, citizenEmail);
+                grievanceService.submitGrievance(request, files, citizenEmail);
 
         return ResponseEntity.ok(
                 new ApiResponse(true, "Grievance submitted successfully", grievance)
         );
     }
 
+    // ✅ GET MY GRIEVANCES (Logged-in Citizen)
+    @GetMapping("/my")
+    public ResponseEntity<List<GrievanceDto>> getMyGrievances() {
+        String citizenEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        return ResponseEntity.ok(grievanceService.getMyGrievances(citizenEmail));
+    }
+
     // ✅ UPDATE STATUS (Authority/Admin)
     @PutMapping("/{grievanceId}/status")
     public ResponseEntity<ApiResponse> updateStatus(
             @PathVariable Long grievanceId,
-            @Valid @RequestBody UpdateGrievanceRequest request) {
+            @Valid @RequestBody UpdateGrievanceRequest request
+    ) {
 
-        String userEmail = (String) SecurityContextHolder
-                .getContext()
-                .getAuthentication()
-                .getPrincipal();
+        String userEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
         GrievanceDto grievance =
                 grievanceService.updateGrievanceStatus(grievanceId, request, userEmail);
@@ -64,7 +71,8 @@ public class GrievanceController {
     // ✅ TRACK GRIEVANCE (Public)
     @GetMapping("/tracking/{trackingId}")
     public ResponseEntity<GrievanceDto> getByTrackingId(
-            @PathVariable String trackingId) {
+            @PathVariable String trackingId
+    ) {
 
         GrievanceDto grievance =
                 grievanceService.getGrievanceByTrackingId(trackingId);
@@ -72,10 +80,11 @@ public class GrievanceController {
         return ResponseEntity.ok(grievance);
     }
 
-    // ✅ FILTER BY STATUS
+    // ✅ FILTER GRIEVANCES BY STATUS
     @GetMapping("/status/{status}")
     public ResponseEntity<List<GrievanceDto>> getByStatus(
-            @PathVariable String status) {
+            @PathVariable String status
+    ) {
 
         GrievanceStatus grievanceStatus =
                 GrievanceStatus.valueOf(status.toUpperCase());
@@ -84,29 +93,16 @@ public class GrievanceController {
                 grievanceService.getGrievancesByStatus(grievanceStatus);
 
         return ResponseEntity.ok(grievances);
-
     }
-
-    @PostMapping(
-            value = "/submit",
-            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
-    )
-    public ResponseEntity<ApiResponse> submitGrievance(
-            @RequestPart("data") SubmitGrievanceRequest request,
-            @RequestPart(value = "files", required = false) MultipartFile[] files
+    // ✅ ASSIGN GRIEVANCE (Admin)
+    @PutMapping("/{grievanceId}/assign")
+    public ResponseEntity<ApiResponse> assignGrievance(
+            @PathVariable Long grievanceId,
+            @RequestParam Long authorityId
     ) {
-
-        String citizenEmail = (String) SecurityContextHolder
-                .getContext()
-                .getAuthentication()
-                .getPrincipal();
-
-        GrievanceDto grievance =
-                grievanceService.submitGrievance(request, files, citizenEmail);
-
+        GrievanceDto grievance = grievanceService.assignGrievance(grievanceId, authorityId);
         return ResponseEntity.ok(
-                new ApiResponse(true, "Grievance submitted successfully", grievance)
+                new ApiResponse(true, "Grievance assigned successfully", grievance)
         );
     }
 }
-

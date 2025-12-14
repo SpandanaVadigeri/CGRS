@@ -44,10 +44,8 @@ public class GrievanceService {
     @Autowired
     private AttachmentRepository attachmentRepository;
 
-
-
     // ------------------------------------------------------
-    //  SUBMIT GRIEVANCE (FIXED WITH CITIZEN MAPPING)
+    // SUBMIT GRIEVANCE (TEXT + FILES)
     // ------------------------------------------------------
     public GrievanceDto submitGrievance(
             SubmitGrievanceRequest request,
@@ -55,15 +53,18 @@ public class GrievanceService {
             String citizenEmail
     ) {
 
-        User citizen = userRepository.findByEmail(citizenEmail)
+        User user = userRepository.findByEmail(citizenEmail)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        Citizen citizen = citizenRepository.findByUser(user)
+                .orElseThrow(() -> new RuntimeException("Citizen profile not found"));
 
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new RuntimeException("Category not found"));
 
         Grievance grievance = new Grievance();
         grievance.setTrackingId(generateTrackingId());
-        grievance.setCitizen(citizen);
+        grievance.setCitizen(citizen); // ✅ FIXED
         grievance.setCategory(category);
         grievance.setDescription(request.getDescription());
         grievance.setLatitude(request.getLatitude());
@@ -84,23 +85,20 @@ public class GrievanceService {
         return mapToGrievanceDto(saved);
     }
 
-
-
     // ------------------------------------------------------
-    //  AUTO ASSIGN LOGIC
+    // AUTO ASSIGN AUTHORITY
     // ------------------------------------------------------
-    public void autoAssignGrievance(Grievance grievance) {
+    private void autoAssignGrievance(Grievance grievance) {
 
         List<Authority> authorities = authorityRepository.findAll().stream()
                 .filter(a -> a.getAssignedCategories().contains(grievance.getCategory()))
                 .collect(Collectors.toList());
 
         if (!authorities.isEmpty()) {
-
-            // Assign to authority with least pending IN_PROGRESS grievances
             Authority authority = authorities.stream()
                     .min(Comparator.comparingLong(a ->
-                            grievanceRepository.countByAssignedToAndStatus(a, GrievanceStatus.IN_PROGRESS)))
+                            grievanceRepository.countByAssignedToAndStatus(
+                                    a, GrievanceStatus.IN_PROGRESS)))
                     .orElse(authorities.get(0));
 
             grievance.setAssignedTo(authority);
@@ -109,112 +107,98 @@ public class GrievanceService {
         }
     }
 
-
-
     // ------------------------------------------------------
-    //  UPDATE GRIEVANCE STATUS
+    // UPDATE GRIEVANCE STATUS
     // ------------------------------------------------------
-    public GrievanceDto updateGrievanceStatus(Long grievanceId,
-                                              UpdateGrievanceRequest request,
-                                              String userEmail) {
+    public GrievanceDto updateGrievanceStatus(
+            Long grievanceId,
+            UpdateGrievanceRequest request,
+            String userEmail
+    ) {
 
         Grievance grievance = grievanceRepository.findById(grievanceId)
                 .orElseThrow(() -> new RuntimeException("Grievance not found"));
 
-        GrievanceStatus newStatus = GrievanceStatus.valueOf(request.getStatus());
+        GrievanceStatus newStatus =
+                GrievanceStatus.valueOf(request.getStatus().toUpperCase());
+
         grievance.setStatus(newStatus);
 
-        // If resolved, set timestamp
         if (newStatus == GrievanceStatus.RESOLVED) {
             grievance.setResolvedAt(LocalDateTime.now());
         }
 
         Grievance updated = grievanceRepository.save(grievance);
 
-        // Record status update
         StatusUpdate statusUpdate = new StatusUpdate();
         statusUpdate.setGrievance(updated);
         statusUpdate.setStatus(newStatus);
         statusUpdate.setComments(request.getComments());
         statusUpdate.setUpdatedBy(userEmail);
         statusUpdate.setUpdatedAt(LocalDateTime.now());
+
         statusUpdateRepository.save(statusUpdate);
 
         return mapToGrievanceDto(updated);
     }
 
-
-
     // ------------------------------------------------------
-    //  FETCH BY STATUS
+    // GET GRIEVANCES BY STATUS
     // ------------------------------------------------------
-    public List<GrievanceDto> getGrievanceByStatus(GrievanceStatus status) {
+    public List<GrievanceDto> getGrievancesByStatus(GrievanceStatus status) {
+
         return grievanceRepository.findByStatus(status).stream()
                 .map(this::mapToGrievanceDto)
                 .collect(Collectors.toList());
     }
 
-
-
     // ------------------------------------------------------
-    //  GET BY TRACKING ID
+    // GET BY TRACKING ID
     // ------------------------------------------------------
     public GrievanceDto getGrievanceByTrackingId(String trackingId) {
+
         Grievance grievance = grievanceRepository.findByTrackingId(trackingId)
                 .orElseThrow(() -> new RuntimeException("Grievance not found"));
+
         return mapToGrievanceDto(grievance);
     }
 
+    // ------------------------------------------------------
+    // GET MY GRIEVANCES
+    // ------------------------------------------------------
+    public List<GrievanceDto> getMyGrievances(String citizenEmail) {
+        User user = userRepository.findByEmail(citizenEmail)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
+        Citizen citizen = citizenRepository.findByUser(user)
+                .orElseThrow(() -> new RuntimeException("Citizen profile not found"));
+
+        return grievanceRepository.findByCitizen(citizen).stream()
+                .map(this::mapToGrievanceDto)
+                .sorted(Comparator.comparing(GrievanceDto::getCreatedAt).reversed()) // Newest first
+                .collect(Collectors.toList());
+    }
 
     // ------------------------------------------------------
-    //  TRACKING ID GENERATOR
+    // TRACKING ID GENERATOR
     // ------------------------------------------------------
     private String generateTrackingId() {
-        long t = System.currentTimeMillis();
-        int r = (int) (Math.random() * 9000) + 1000;
-        return "CGRS-" + t + "-" + r;
+        return "CGRS-" + System.currentTimeMillis() + "-"
+                + (int) (Math.random() * 9000 + 1000);
     }
 
-
-
     // ------------------------------------------------------
-    //  DTO MAPPER (FIXED)
+    // SAVE ATTACHMENT
     // ------------------------------------------------------
-    private GrievanceDto mapToGrievanceDto(Grievance grievance) {
-
-        String citizenName = grievance.getCitizen() != null &&
-                grievance.getCitizen().getUser() != null
-                ? grievance.getCitizen().getUser().getFullName()
-                : null;
-
-        String assignedTo = grievance.getAssignedTo() != null &&
-                grievance.getAssignedTo().getUser() != null
-                ? grievance.getAssignedTo().getUser().getFullName()
-                : "Unassigned";
-
-        return new GrievanceDto(
-                grievance.getGrievanceId(),
-                grievance.getTrackingId(),
-                grievance.getDescription(),
-                grievance.getStatus().toString(),
-                grievance.getPriority() != null ? grievance.getPriority().toString() : null,
-                grievance.getLatitude(),
-                grievance.getLongitude(),
-                grievance.getCategory() != null ? grievance.getCategory().getCategoryName() : null,
-                citizenName,
-                assignedTo,
-                grievance.getCreatedAt(),
-                grievance.getResolvedAt()
-        );
-    }
     private void saveAttachment(MultipartFile file, Grievance grievance) {
 
         try {
             String uploadDir = "uploads/grievances/" + grievance.getTrackingId();
             Files.createDirectories(Paths.get(uploadDir));
 
-            String filePath = uploadDir + "/" + UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filePath = uploadDir + "/"
+                    + UUID.randomUUID() + "_" + file.getOriginalFilename();
+
             Files.copy(file.getInputStream(), Paths.get(filePath));
 
             Attachment attachment = new Attachment();
@@ -230,6 +214,61 @@ public class GrievanceService {
             throw new RuntimeException("File upload failed", e);
         }
     }
+    // MANUAL ASSIGN (Admin)
+    // ------------------------------------------------------
+    public GrievanceDto assignGrievance(Long grievanceId, Long authorityId) {
+        Grievance grievance = grievanceRepository.findById(grievanceId)
+                .orElseThrow(() -> new RuntimeException("Grievance not found"));
 
+        Authority authority = authorityRepository.findById(authorityId)
+                .orElseThrow(() -> new RuntimeException("Authority not found"));
 
+        grievance.setAssignedTo(authority);
+        grievance.setStatus(GrievanceStatus.ASSIGNED);
+        
+        Grievance saved = grievanceRepository.save(grievance);
+        return mapToGrievanceDto(saved);
+    }
+
+    // ------------------------------------------------------
+    // DTO MAPPER
+    // ------------------------------------------------------
+    private GrievanceDto mapToGrievanceDto(Grievance grievance) {
+
+        String citizenName =
+                grievance.getCitizen() != null &&
+                        grievance.getCitizen().getUser() != null
+                        ? grievance.getCitizen().getUser().getFullName()
+                        : null;
+
+        String assignedTo =
+                grievance.getAssignedTo() != null &&
+                        grievance.getAssignedTo().getUser() != null
+                        ? grievance.getAssignedTo().getUser().getFullName()
+                        : "Unassigned";
+
+        return new GrievanceDto(
+                grievance.getGrievanceId(),
+                grievance.getTrackingId(),
+                grievance.getDescription(),
+                grievance.getStatus().toString(),
+                grievance.getPriority() != null
+                        ? grievance.getPriority().toString()
+                        : null,
+                grievance.getLatitude(),
+                grievance.getLongitude(),
+                grievance.getCategory() != null
+                        ? grievance.getCategory().getCategoryName()
+                        : null,
+                citizenName,
+                assignedTo,
+                grievance.getCreatedAt(),
+                grievance.getResolvedAt(),
+                grievance.getAttachments() != null
+                        ? grievance.getAttachments().stream()
+                        .map(a -> "/" + a.getFilePath()) // Use stored path directly with leading slash
+                        .collect(Collectors.toList())
+                        : List.of()
+        );
+    }
 }
